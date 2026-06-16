@@ -1,0 +1,21 @@
+# HTTPRoute: expose the AgentgatewayBackend at /v1/chat/completions (OpenAI-compatible).
+#
+# agentgateway rewrites the path automatically to the Azure deployment endpoint.
+# Clients send standard OpenAI-format requests — no Azure-specific headers needed.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: azure-llm
+  namespace: agentgateway-system
+spec:
+  parentRefs:
+    - name: agentgateway-proxy
+      namespace: agentgateway-system
+      sectionName: http
+  rules:
+    - backendRefs:
+      - name: azure-openai
+        namespace: agentgateway-system
+        group: agentgateway.dev
+        kind: AgentgatewayBackend

@@ -1,0 +1,18 @@
+# Helm values override for the kagent workshop.
+# Sets Azure OpenAI as the default provider instead of OpenAI.
+#
+# The secret "kagent-azure-openai" must exist in the kagent namespace
+# before this chart is applied. install-kagent.sh creates it automatically
+# from the AZURE_OPENAI_API_KEY env var.
+
+providers:
+  default: azureOpenAI
+  azureOpenAI:
+    provider: AzureOpenAI
+    model: gpt-5
+    apiKeySecretRef: kagent-azure-openai
+    apiKeySecretKey: AZUREOPENAI_API_KEY
+    config:
+      apiVersion: "2024-12-01-preview"
+      azureDeployment: gpt-5
+      azureEndpoint: "${AZURE_OPENAI_ENDPOINT}"

@@ -1,0 +1,32 @@
+# AgentgatewayBackend: routes to Azure OpenAI via agentgateway's native AI provider.
+#
+# agentgateway handles automatically:
+#   - TLS origination to *.openai.azure.com:443
+#   - Host header rewriting
+#   - api-key injection from the Secret (key name: Authorization)
+#   - Endpoint path rewriting to /openai/deployments/{model}/chat/completions
+#
+# The Secret is created at runtime by setup-ai-gateway.sh from AZURE_OPENAI_API_KEY in .env.
+# It is NEVER committed to git.
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata:
+  name: azure-openai
+  namespace: agentgateway-system
+spec:
+  ai:
+    provider:
+      azure:
+        # Resource name = hostname prefix of AZURE_OPENAI_ENDPOINT
+        # (e.g. "my-resource" for https://my-resource.openai.azure.com/).
+        # Substituted at apply time by setup-ai-gateway.sh from .env — never committed.
+        resourceName: ${AZURE_OPENAI_RESOURCE_NAME}
+        resourceType: OpenAI
+        model: gpt-5
+        # Override API version — agentgateway defaults to "v1" but Azure requires a dated version
+        apiVersion: "2024-12-01-preview"
+  policies:
+    auth:
+      secretRef:
+        name: azure-openai-secret

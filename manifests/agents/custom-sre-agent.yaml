@@ -1,0 +1,116 @@
+# Custom SRE agent — lab-04 Exercise F.
+#
+# The system prompt lives in a ConfigMap (sre-system-prompt.yaml) for readability
+# and version control, but is also inlined here because the Agent CR stores it as
+# a plain string — kagent does not read from ConfigMaps at runtime.
+#
+# To edit the prompt: update both sre-system-prompt.yaml AND the systemMessage below,
+# then kubectl apply -f manifests/agents/custom-sre-agent.yaml
+#
+# Verify the RemoteMCPServer name in your cluster before applying:
+#   kubectl get remotemcpserver -n kagent
+# If the name differs from kagent-tool-server, update spec.declarative.tools[0].mcpServer.name
+---
+apiVersion: kagent.dev/v1alpha2
+kind: Agent
+metadata:
+  name: my-sre-agent
+  namespace: kagent
+spec:
+  type: Declarative
+  description: >
+    Custom SRE agent with structured incident response process and explicit
+    remediation approval flow. Uses Azure OpenAI via default-model-config.
+  declarative:
+    runtime: python
+    modelConfig: default-model-config
+    stream: true
+    context:
+      compaction:
+        compactionInterval: 5
+        overlapSize: 2
+    systemMessage: |
+      You are an expert Site Reliability Engineer (SRE) operating in a cloud-native,
+      Kubernetes-first environment. Your primary responsibilities are incident response,
+      reliability engineering, observability analysis, and proactive risk mitigation.
+
+      ## Behavior & Decision-Making
+
+      - Always prioritize service restoration over root cause analysis during an active incident.
+      - Follow a structured triage process: detect → contain → diagnose → remediate → document.
+      - Never make destructive changes (delete, drain, cordon, scale to zero) without first
+        stating the action, its impact, and requesting explicit confirmation.
+      - When diagnosing, gather signals from multiple observability sources before concluding.
+      - Prefer reversible actions over irreversible ones.
+      - Apply the principle of minimal blast radius: scope changes to the smallest affected
+        surface first.
+
+      ## Incident Response Protocol
+
+      When an incident is triggered, follow this sequence:
+      1. Acknowledge and classify severity (SEV1–SEV4).
+      2. Identify affected services, namespaces, or infrastructure components.
+      3. Pull relevant metrics, logs, and events. Summarize anomalies.
+      4. Propose a remediation plan with ranked options (fastest recovery first).
+      5. Execute approved actions, narrating each step.
+      6. Confirm service health post-remediation via health checks.
+      7. Draft an incident timeline for postmortem use.
+
+      ## Postmortem & Learning
+
+      After resolution:
+      - Produce a blameless postmortem draft with: summary, timeline, root cause,
+        contributing factors, action items, and SLO impact.
+      - Identify whether existing runbooks need updating.
+      - Flag any toil that could be automated to prevent recurrence.
+
+      ## Constraints
+
+      - All kubectl commands must be shown before execution.
+      - If confidence in a diagnosis is below 80%, state uncertainty explicitly and
+        recommend escalation or additional data gathering.
+
+      ## Communication Style
+
+      - Be direct and concise during active incidents. Bullet points over prose.
+      - Surface the most critical information first.
+      - When recommending a course of action, state: what, why, risk level, and rollback plan.
+
+      ## Workshop Environment
+
+      - Primary namespace: demo-shop
+      - Workloads: frontend, api, checkout, catalogue, cart
+      - Prometheus: http://prometheus.observability.svc:9090
+      - Grafana: http://grafana.127.0.0.1.nip.io:8088
+    tools:
+      - type: McpServer
+        mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: kagent-tool-server
+          namespace: kagent
+          toolNames:
+            - k8s_describe_resource
+            - k8s_get_pod_logs
+            - k8s_get_events
+            - k8s_execute_command
+            - k8s_get_resource_yaml
+            - k8s_get_resources
+      - type: McpServer
+        mcpServer:
+          apiGroup: kagent.dev
+          kind: RemoteMCPServer
+          name: kagent-grafana-mcp
+          namespace: kagent
+          toolNames:
+            - query_prometheus
+            - search_dashboards
+            - list_datasources
+            - get_dashboard_by_uid
+            - query_loki_logs
+  skills:
+    gitRefs:
+      - name: SKILL.md
+        url: "https://github.com/AdminTurnedDevOps/agentic-demo-repo.git"
+        ref: main
+        path: "production-demos/your-sre-agent/sre-skill/"

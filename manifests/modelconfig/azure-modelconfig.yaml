@@ -1,0 +1,14 @@
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata:
+  name: default-model-config
+  namespace: kagent
+spec:
+  provider: AzureOpenAI
+  model: gpt-5
+  apiKeySecret: kagent-azureopenai
+  apiKeySecretKey: AZURE_OPENAI_API_KEY
+  azureOpenAI:
+    apiVersion: "2024-12-01-preview"
+    azureDeployment: gpt-5
+    azureEndpoint: "${AZURE_OPENAI_ENDPOINT}"

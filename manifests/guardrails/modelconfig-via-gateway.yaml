@@ -1,0 +1,32 @@
+# Alternative ModelConfig that routes kagent's LLM calls through the kgateway AI egress proxy.
+# Apply AFTER azure-llm-route.yaml and azure-backend.yaml are working.
+#
+# USAGE (advanced exercise only — see lab-05-guardrails.md Exercise D):
+#   kubectl apply -f manifests/guardrails/modelconfig-via-gateway.yaml
+#
+# This creates a second ModelConfig whose traffic flows through kgateway.
+# Agents can be switched to it to observe rate-limiting and policy enforcement.
+#
+# IMPORTANT: The secret kagent-azureopenai must already exist (install-kagent.sh creates it).
+# IMPORTANT: After the lab, delete this config to avoid confusion:
+#   kubectl delete modelconfig gateway-model-config -n kagent
+---
+apiVersion: kagent.dev/v1alpha2
+kind: ModelConfig
+metadata:
+  name: gateway-model-config
+  namespace: kagent
+spec:
+  # agentgateway exposes a standard OpenAI-compatible API, so use the OpenAI provider.
+  # The kagent-azureopenai secret is referenced only to satisfy kagent's credential
+  # requirement — agentgateway injects the real api-key from azure-openai-secret.
+  provider: OpenAI
+  model: gpt-5
+  apiKeySecret: kagent-azureopenai
+  apiKeySecretKey: AZURE_OPENAI_API_KEY
+  openAI:
+    # In-cluster (pod-to-pod) address of the agentgateway proxy Service.
+    # This is the Kubernetes Service DNS name, NOT a nip.io/localhost URL: a pod's
+    # own 127.0.0.1 is the pod itself, so the external nip.io address never works
+    # from inside kagent. Service DNS is portable across kind/minikube/AKS/EKS.
+    baseUrl: "http://agentgateway-proxy.agentgateway-system.svc.cluster.local:8089"

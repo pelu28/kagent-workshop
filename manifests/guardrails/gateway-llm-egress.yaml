@@ -1,0 +1,40 @@
+# Reference Gateway for LLM/API egress — facilitator demo scaffold.
+# Pair with kgateway AI gateway policies per https://kgateway.dev/docs/
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: llm-egress
+  namespace: kgateway-system
+  labels:
+    workshop.kagent.dev/role: llm-egress
+spec:
+  gatewayClassName: kgateway
+  listeners:
+    - name: openai-proxy
+      protocol: HTTP
+      port: 8090
+      allowedRoutes:
+        namespaces:
+          from: All
+---
+# Example HTTPRoute: forward to external OpenAI API host (facilitator adjusts backend)
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: openai-egress
+  namespace: kgateway-system
+spec:
+  parentRefs:
+    - name: llm-egress
+      namespace: kgateway-system
+  hostnames:
+    - api.openai.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # Workshop placeholder — replace with kgateway Backend/Service policy per your install
+      backendRefs:
+        - name: kgateway
+          port: 8080

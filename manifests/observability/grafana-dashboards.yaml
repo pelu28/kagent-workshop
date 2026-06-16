@@ -1,0 +1,142 @@
+# Grafana dashboard provisioning for the workshop.
+# Grafana auto-loads these on startup — no manual import needed.
+---
+# Tells Grafana where to find dashboard JSON files.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: observability
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: workshop
+        orgId: 1
+        type: file
+        disableDeletion: true
+        updateIntervalSeconds: 30
+        options:
+          path: /var/lib/grafana/dashboards
+---
+# SRE dashboard — pod health in demo-shop. Uses kube-state-metrics.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-sre
+  namespace: observability
+data:
+  sre-pod-health.json: |
+    {
+      "title": "Workshop SRE — Pod Health",
+      "uid": "workshop-sre",
+      "tags": ["workshop", "sre"],
+      "schemaVersion": 38,
+      "time": {"from": "now-30m", "to": "now"},
+      "refresh": "15s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Total Pod Restarts — demo-shop",
+          "gridPos": {"h": 4, "w": 6, "x": 0, "y": 0},
+          "options": {"colorMode": "background", "reduceOptions": {"calcs": ["lastNotNull"]}},
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 1}, {"color": "red", "value": 5}]},
+              "mappings": []
+            }
+          },
+          "targets": [{
+            "datasource": {"type": "prometheus", "uid": ""},
+            "expr": "sum(kube_pod_container_status_restarts_total{namespace=\"demo-shop\"})",
+            "legendFormat": "restarts"
+          }]
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "Running Pods — demo-shop",
+          "gridPos": {"h": 4, "w": 6, "x": 6, "y": 0},
+          "options": {"colorMode": "background", "reduceOptions": {"calcs": ["lastNotNull"]}},
+          "fieldConfig": {
+            "defaults": {
+              "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "yellow", "value": 3}, {"color": "green", "value": 5}]}
+            }
+          },
+          "targets": [{
+            "datasource": {"type": "prometheus", "uid": ""},
+            "expr": "count(kube_pod_status_phase{namespace=\"demo-shop\", phase=\"Running\"} == 1)",
+            "legendFormat": "running"
+          }]
+        },
+        {
+          "id": 3,
+          "type": "table",
+          "title": "Pod Status",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "options": {"showHeader": true, "sortBy": [{"displayName": "Restarts", "desc": true}]},
+          "transformations": [
+            {"id": "merge", "options": {}},
+            {"id": "organize", "options": {
+              "renameByName": {
+                "pod": "Pod", "container": "Container",
+                "Value #A": "Restarts", "Value #B": "Ready"
+              },
+              "excludeByName": {"Time": true, "__name__": true, "endpoint": true, "instance": true, "job": true, "service": true, "uid": true}
+            }}
+          ],
+          "targets": [
+            {
+              "datasource": {"type": "prometheus", "uid": ""},
+              "expr": "kube_pod_container_status_restarts_total{namespace=\"demo-shop\"}",
+              "legendFormat": "{{pod}} / {{container}}",
+              "refId": "A",
+              "instant": true
+            },
+            {
+              "datasource": {"type": "prometheus", "uid": ""},
+              "expr": "kube_pod_container_status_ready{namespace=\"demo-shop\"}",
+              "legendFormat": "{{pod}} / {{container}}",
+              "refId": "B",
+              "instant": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Pod Restarts Over Time — demo-shop",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 4},
+          "options": {"tooltip": {"mode": "multi"}},
+          "fieldConfig": {
+            "defaults": {"custom": {"lineWidth": 2}},
+            "overrides": []
+          },
+          "targets": [{
+            "datasource": {"type": "prometheus", "uid": ""},
+            "expr": "increase(kube_pod_container_status_restarts_total{namespace=\"demo-shop\"}[5m])",
+            "legendFormat": "{{pod}}"
+          }]
+        },
+        {
+          "id": 5,
+          "type": "table",
+          "title": "Waiting Containers (CrashLoopBackOff / ImagePullBackOff)",
+          "gridPos": {"h": 5, "w": 24, "x": 0, "y": 12},
+          "options": {"showHeader": true},
+          "transformations": [
+            {"id": "filterFieldsByName", "options": {"include": {"names": ["pod", "container", "reason", "namespace", "Value"]}}},
+            {"id": "organize", "options": {"renameByName": {"Value": "Active", "reason": "Reason", "pod": "Pod", "container": "Container", "namespace": "Namespace"}}}
+          ],
+          "targets": [{
+            "datasource": {"type": "prometheus", "uid": ""},
+            "expr": "kube_pod_container_status_waiting_reason{namespace=~\"demo-shop|kagent\"} == 1",
+            "legendFormat": "{{namespace}}/{{pod}} — {{reason}}",
+            "refId": "A",
+            "instant": true,
+            "format": "table"
+          }]
+        }
+      ]
+    }

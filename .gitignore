@@ -1,0 +1,7 @@
+.env
+*.log
+.DS_Store
+*.tmp
+
+# Facilitator-only materials — distributed separately, never published
+material/

@@ -1,0 +1,29 @@
+# kind cluster for kagent + kgateway workshop.
+# 3-node layout (1 control-plane + 2 workers) keeps K8s system components
+# off the worker nodes so kagent and kgateway have dedicated memory budgets.
+# Requires Docker with at least 8 GB RAM allocated.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: kagent-workshop
+nodes:
+  - role: control-plane
+    kubeadmConfigPatches:
+      - |
+        kind: InitConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            node-labels: "ingress-ready=true"
+    extraPortMappings:
+      - containerPort: 80
+        hostPort: 8088
+        protocol: TCP
+      - containerPort: 443
+        hostPort: 8443
+        protocol: TCP
+      # agentgateway AI gateway (lab-05) — used if agentgateway is deployed
+      # with a direct NodePort/HostPort instead of routing through kgateway.
+      - containerPort: 8089
+        hostPort: 8089
+        protocol: TCP
+  - role: worker
+  - role: worker

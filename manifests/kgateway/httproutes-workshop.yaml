@@ -1,0 +1,74 @@
+# HTTPRoutes that expose workshop services through the kgateway Gateway.
+#
+# All routes use *.127.0.0.1.nip.io hostnames so no /etc/hosts edits are needed —
+# nip.io resolves any subdomain of 127.0.0.1.nip.io back to 127.0.0.1.
+#
+# Access URLs (kind maps host:8088 → node:80 → kgateway):
+#   http://httpbin.127.0.0.1.nip.io:8088
+#   http://grafana.127.0.0.1.nip.io:8088    (admin / admin)
+#   http://kagent.127.0.0.1.nip.io:8088
+#   http://demo-shop.127.0.0.1.nip.io:8088
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: httpbin-nip
+  namespace: httpbin
+spec:
+  parentRefs:
+    - name: http
+      namespace: kgateway-system
+  hostnames:
+    - "httpbin.127.0.0.1.nip.io"
+  rules:
+    - backendRefs:
+        - name: httpbin
+          port: 8000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: grafana
+  namespace: observability
+spec:
+  parentRefs:
+    - name: http
+      namespace: kgateway-system
+  hostnames:
+    - "grafana.127.0.0.1.nip.io"
+  rules:
+    - backendRefs:
+        - name: grafana
+          port: 3000
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: kagent-ui
+  namespace: kagent
+spec:
+  parentRefs:
+    - name: http
+      namespace: kgateway-system
+  hostnames:
+    - "kagent.127.0.0.1.nip.io"
+  rules:
+    - backendRefs:
+        - name: kagent-ui
+          port: 8080
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-shop
+  namespace: demo-shop
+spec:
+  parentRefs:
+    - name: http
+      namespace: kgateway-system
+  hostnames:
+    - "demo-shop.127.0.0.1.nip.io"
+  rules:
+    - backendRefs:
+        - name: frontend
+          port: 80

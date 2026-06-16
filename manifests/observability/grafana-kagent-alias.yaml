@@ -1,0 +1,18 @@
+# ExternalName service that makes the workshop Grafana reachable at
+# grafana.kagent:3000 — the URL expected by the kagent-grafana-mcp pod.
+#
+# kagent-grafana-mcp is configured with GRAFANA_URL=grafana.kagent:3000/api
+# (see: kubectl exec -n kagent deployment/kagent-grafana-mcp -- env | grep GRAFANA_URL)
+# Our Grafana is in the 'observability' namespace, not 'kagent', so without
+# this alias the Grafana MCP cannot reach it and all Grafana tools fail silently.
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: kagent
+spec:
+  type: ExternalName
+  externalName: grafana.observability.svc.cluster.local
+  ports:
+    - port: 3000
+      targetPort: 3000
