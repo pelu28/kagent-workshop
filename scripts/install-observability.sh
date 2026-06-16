@@ -20,15 +20,6 @@ echo "Installing Grafana with pre-built SRE dashboards..."
 kubectl apply -f "${ROOT}/manifests/observability/grafana-dashboards.yaml"
 kubectl apply -f "${ROOT}/manifests/observability/grafana.yaml"
 
-# ExternalName alias so kagent-grafana-mcp can reach Grafana.
-# The MCP is hard-coded to GRAFANA_URL=grafana.kagent:3000/api — it looks for a
-# service named 'grafana' in the 'kagent' namespace.  This alias bridges it to
-# the workshop Grafana in the 'observability' namespace without touching the
-# Helm-managed MCP ConfigMap/Secret.
-echo ""
-echo "Creating grafana alias in kagent namespace (for Grafana MCP)..."
-kubectl apply -f "${ROOT}/manifests/observability/grafana-kagent-alias.yaml"
-
 echo ""
 echo "Waiting for observability workloads..."
 kubectl wait --for=condition=available deployment/prometheus          -n observability --timeout=300s
@@ -39,6 +30,22 @@ kubectl wait --for=condition=available deployment/grafana            -n observab
 sleep 10
 kubectl get deployment metrics-server -n kube-system 2>/dev/null || true
 kubectl get pods -n observability
+
+# Point the kagent Grafana MCP at the workshop Grafana.
+# The demo profile ships kagent-grafana-mcp with a placeholder GRAFANA_URL that has
+# no scheme and a trailing /api (e.g. "grafana.kagent:3000/api"), so every Grafana
+# tool fails with: http: no Host in request URL. Override it with the real Service
+# URL (scheme included, no /api — the MCP appends the API path itself).
+echo ""
+if kubectl get deployment kagent-grafana-mcp -n kagent >/dev/null 2>&1; then
+  echo "Configuring Grafana MCP (kagent-grafana-mcp) to reach the workshop Grafana..."
+  kubectl set env deployment/kagent-grafana-mcp -n kagent \
+    GRAFANA_URL=http://grafana.observability.svc.cluster.local:3000
+  kubectl rollout status deployment/kagent-grafana-mcp -n kagent --timeout=120s || true
+else
+  echo "Note: kagent-grafana-mcp not found — install kagent first, then run:"
+  echo "  kubectl set env deployment/kagent-grafana-mcp -n kagent GRAFANA_URL=http://grafana.observability.svc.cluster.local:3000"
+fi
 
 # Apply kgateway HTTPRoute for Grafana now that the namespace and service exist
 ROUTE="${ROOT}/manifests/kgateway/httproute-grafana.yaml"

@@ -57,6 +57,11 @@ spec:
               value: admin
             - name: GF_AUTH_ANONYMOUS_ENABLED
               value: "true"
+            # Anonymous = Admin so the kagent Grafana MCP can list datasources and
+            # dashboards without a token. Fine for this throwaway workshop cluster;
+            # never do this on a real Grafana.
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: Admin
             - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
               value: /var/lib/grafana/dashboards/sre-pod-health.json
           resources:

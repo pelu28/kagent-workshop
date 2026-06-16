@@ -103,11 +103,13 @@ spec:
           name: kagent-grafana-mcp
           namespace: kagent
           toolNames:
+            # This workshop runs Prometheus only (no Loki), so query_loki_logs is
+            # intentionally omitted — it would always fail. Add it back if you wire
+            # up a Loki datasource.
             - query_prometheus
             - search_dashboards
             - list_datasources
             - get_dashboard_by_uid
-            - query_loki_logs
   skills:
     gitRefs:
       - name: SKILL.md

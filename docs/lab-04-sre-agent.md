@@ -121,11 +121,65 @@ kubectl get pods -n demo-shop -w
 
 ## Exercise D — Prometheus-aware triage (Tier B)
 
-Requires `./scripts/workshop.sh install-observability` complete.
+Requires `./scripts/workshop.sh install-observability` complete. That step also points
+the kagent **Grafana MCP** (`kagent-grafana-mcp`) at the workshop Grafana, so the agent's
+`query_prometheus`, `list_datasources`, and `search_dashboards` tools work. (If those
+tools error with `no Host in request URL`, the MCP env was not set — see Troubleshooting
+below.)
 
-### Prompt
+This exercise is where observability becomes the star: the agent doesn't just read events,
+it queries live metrics and you watch the same numbers move on a dashboard.
 
-> Are there Prometheus metrics or scrape targets for demo-shop? Is error rate or restart count elevated?
+### Step 1 — Open the dashboard, then inject a fault
+
+Open Grafana to the **Workshop SRE — Pod Health** dashboard (it's the default home):
+
+```
+http://grafana.127.0.0.1.nip.io:8088      # on kind
+# non-kind: ./scripts/workshop.sh forward (separate terminal), then the same URL
+```
+
+Inject memory pressure and leave the dashboard visible:
+
+```bash
+./scripts/workshop.sh memory-pressure
+```
+
+Within ~30–60s the **Total Pod Restarts** and **Pod Restarts Over Time** panels climb and
+the **Waiting Containers** table shows the failing `api` container. This is the human view.
+
+### Step 2 — Ask the agent for the metric-backed story
+
+Prompt **observability-agent** (or your `my-sre-agent` from Exercise F):
+
+> Query Prometheus for demo-shop pod health. Which container is restarting, how many times,
+> and what is the waiting reason? Cite the PromQL you ran.
+
+Expected: the agent calls `query_prometheus` and reports actual numbers, drawn from
+kube-state-metrics. The metrics that exist in this cluster (Prometheus scrapes
+kube-state-metrics, not cAdvisor, so use these rather than container memory bytes):
+
+| Signal | PromQL |
+|--------|--------|
+| Restart count | `sum by (pod) (kube_pod_container_status_restarts_total{namespace="demo-shop"})` |
+| Restarts in last 5m | `increase(kube_pod_container_status_restarts_total{namespace="demo-shop"}[5m])` |
+| Waiting reason (CrashLoop/ImagePull) | `kube_pod_container_status_waiting_reason{namespace="demo-shop"} == 1` |
+| Running pod count | `count(kube_pod_status_phase{namespace="demo-shop", phase="Running"} == 1)` |
+
+Expand the UI **Arguments / Results** panel to show participants the exact query the agent
+sent and the raw series it got back — then point at the dashboard showing the same value.
+That round-trip (agent → PromQL → result, mirrored by the human dashboard) is the core
+observability teaching moment.
+
+### Step 3 — Verify recovery with metrics
+
+```bash
+./scripts/workshop.sh reset-demo-shop
+```
+
+Ask the agent to re-run the restart query and confirm the count has stopped climbing and
+running pods are back to the expected count — a quantitative "all clear" rather than a
+guess. Watch the dashboard flip back to green alongside it.
 
 ### Compare with k8s-agent
 
@@ -133,7 +187,9 @@ Requires `./scripts/workshop.sh install-observability` complete.
 kagent invoke --agent k8s-agent -t "List pods and events in demo-shop namespace"
 ```
 
-Note: observability-agent combines metrics + logs; k8s-agent focuses on Kubernetes API resources.
+The teaching point: `k8s-agent` sees Kubernetes API resources and events only;
+`observability-agent` (and your custom agent) additionally query Prometheus and reference
+Grafana dashboards. Same incident, richer, metric-backed answer.
 
 ---
 
@@ -245,6 +301,18 @@ kubectl delete agent my-sre-agent -n kagent
 ```
 
 ---
+
+## Troubleshooting — Grafana MCP
+
+If a Grafana/Prometheus tool fails with `list datasources: Get "https:///api/datasources": http: no Host in request URL`, the `kagent-grafana-mcp` deployment has an empty/placeholder `GRAFANA_URL` (the demo profile ships it with no scheme and a trailing `/api`). `install-observability` now fixes this automatically; to apply it by hand:
+
+```bash
+kubectl set env deployment/kagent-grafana-mcp -n kagent \
+  GRAFANA_URL=http://grafana.observability.svc.cluster.local:3000
+kubectl rollout status deployment/kagent-grafana-mcp -n kagent
+```
+
+Two supporting details: the workshop Grafana runs with anonymous **Admin** (set in `grafana.yaml`) so the MCP can list datasources/dashboards without a token, and the custom agent intentionally omits `query_loki_logs` — there is no Loki in this workshop, so that tool would always fail.
 
 ## Success criteria
 
